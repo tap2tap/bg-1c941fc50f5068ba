@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sequence Memory</title>
+<meta name="theme-color" content="#10302a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../icons/icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+.dots{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;min-height:10px;max-width:100%}
+.dots i{width:9px;height:9px;border-radius:50%;background:#2b5a50}
+.dots i.done{background:var(--lit)}
+</style>
+</head>
+<body class="game">
+<div class="app">
+  <div class="title-row">
+    <a class="back" href="../../index.html">‹ Games</a>
+    <div class="stats">
+      <div class="stat"><b id="lvl">1</b><span>Level</span></div>
+      <div class="stat"><b id="best">0</b><span>Best</span></div>
+      <div class="stat"><div class="lives" id="lives"></div><span>Lives</span></div>
+    </div>
+  </div>
+  <header><h1>Sequence Memory</h1></header>
+  <div class="stage">
+    <div class="case" id="case"><div class="grid locked" id="grid"></div></div>
+    <div class="overlay" id="overlay">
+      <div class="card" id="card">
+        <h2>Sequence Memory</h2>
+        <p>Squares light up one after another. Tap them back in the same order. Each level adds one more step.</p>
+        <button class="btn" id="start">Start</button>
+      </div>
+    </div>
+  </div>
+  <div class="dots" id="dots" aria-hidden="true"></div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="row">
+    <button class="btn ghost" id="replay">Replay</button>
+    <button class="btn ghost" id="sound">Sound on</button>
+    <button class="btn ghost" id="restart">Restart</button>
+  </div>
+</div>
+<script src="../../shared/common.js"></script>
+<script>
+{
+const {store,sound}=Hub;
+const $=id=>document.getElementById(id);
+const grid=$('grid'),caseEl=$('case'),overlay=$('overlay'),card=$('card'),msg=$('msg'),dots=$('dots');
+const SIZE=3,MAX_LIVES=3,REPLAYS_PER_LEVEL=1;
+// One note per tile (C major pentatonic-ish), so the sequence is also a melody.
+const NOTES=[262,294,330,392,440,523,587,659,784];
+let seq=[],step=0,level=1,lives=MAX_LIVES,phase='idle',timers=[],replaysLeft=REPLAYS_PER_LEVEL;
+let best=+store.get('sm-best',0)||0;
+
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
+const tiles=()=>grid.children;
+
+function renderStats(){
+  $('lvl').textContent=level;$('best').textContent=best;
+  $('lives').innerHTML=Array.from({length:MAX_LIVES},(_,i)=>`<i class="${i<lives?'':'off'}"></i>`).join('');
+  $('sound').textContent=sound.on?'Sound on':'Sound off';
+  $('replay').disabled=!(phase==='input'&&replaysLeft>0&&step===0);
+  $('replay').style.opacity=$('replay').disabled?.4:1;
+  dots.innerHTML=seq.map((_,i)=>`<i class="${i<step?'done':''}"></i>`).join('');
+}
+function buildGrid(){
+  grid.style.gridTemplateColumns=`repeat(${SIZE},minmax(0,1fr))`;
+  grid.style.gridTemplateRows=`repeat(${SIZE},minmax(0,1fr))`;
+  grid.innerHTML=Array.from({length:SIZE*SIZE},(_,i)=>`<button class="t" data-i="${i}" aria-label="Tile ${i+1}"></button>`).join('');
+}
+function flash(i,ms){
+  const t=tiles()[i];
+  t.classList.add('on');sound.tone(NOTES[i],Math.min(.3,ms/1000),'triangle');
+  later(()=>t.classList.remove('on'),ms);
+}
+function play(){
+  clearTimers();
+  phase='show';step=0;grid.classList.add('locked');renderStats();
+  msg.textContent='Watch';
+  // Gets a little faster as the sequence grows.
+  const on=Math.max(260,520-level*18),gap=Math.max(110,200-level*6);
+  seq.forEach((i,k)=>later(()=>flash(i,on),600+k*(on+gap)));
+  later(()=>{
+    phase='input';grid.classList.remove('locked');
+    msg.textContent=`Your turn: ${seq.length} step${seq.length===1?'':'s'}`;
+    renderStats();
+  },600+seq.length*(on+gap));
+}
+function nextLevel(){
+  // Add one random tile, never the same as the previous one (avoids invisible double flashes).
+  let n;do{n=Math.floor(Math.random()*SIZE*SIZE)}while(n===seq[seq.length-1]);
+  seq.push(n);replaysLeft=REPLAYS_PER_LEVEL;
+  play();
+}
+function onTap(e){
+  const t=e.target.closest('.t');
+  if(!t||phase!=='input')return;
+  e.preventDefault();
+  const i=+t.dataset.i;
+  if(i===seq[step]){
+    t.classList.remove('on');void t.offsetWidth;t.classList.add('on');
+    sound.tone(NOTES[i],.14,'triangle');
+    setTimeout(()=>t.classList.remove('on'),180);
+    step++;renderStats();
+    if(step===seq.length){
+      phase='done';grid.classList.add('locked');
+      if(level>best){best=level;store.set('sm-best',best)}
+      level++;msg.textContent='Nice!';
+      later(()=>{sound.tone(784,.12);sound.tone(1046,.18)},150);
+      later(()=>{renderStats();nextLevel()},900);
+    }else msg.textContent=`${seq.length-step} to go`;
+  }else{
+    phase='done';grid.classList.add('locked');lives--;
+    t.classList.add('bad');sound.tone(140,.25,'square',.05);
+    tiles()[seq[step]].classList.add('miss');
+    caseEl.classList.remove('shake');void caseEl.offsetWidth;caseEl.classList.add('shake');
+    renderStats();
+    if(lives<=0){msg.textContent='Out of lives';later(gameOver,1200)}
+    else{
+      msg.textContent='Lost a life. Watch it again';
+      later(()=>{t.classList.remove('bad');tiles()[seq[step]].classList.remove('miss');play()},1500);
+    }
+  }
+}
+function gameOver(){
+  phase='idle';
+  const reached=level-1;
+  card.innerHTML=`<h2>Game over</h2><div class="big">${reached}</div><p>level${reached===1?'':'s'} cleared · best ${best}</p><button class="btn" id="again">Play again</button>`;
+  overlay.classList.remove('hidden');
+  $('again').addEventListener('click',newGame);$('again').focus();
+}
+function newGame(){
+  clearTimers();seq=[];level=1;lives=MAX_LIVES;
+  overlay.classList.add('hidden');buildGrid();sound.tone(523,.06);
+  nextLevel();
+}
+grid.addEventListener('pointerdown',onTap);
+$('start').addEventListener('click',newGame);
+$('restart').addEventListener('click',newGame);
+$('replay').addEventListener('click',()=>{if(phase==='input'&&replaysLeft>0&&step===0){replaysLeft--;play()}});
+$('sound').addEventListener('click',()=>{sound.on=!sound.on;renderStats();sound.tone(523,.06)});
+buildGrid();renderStats();
+registerSW('../../sw.js');
+}
+</script>
+</body>
+</html>

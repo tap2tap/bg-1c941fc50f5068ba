@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Memory Games</title>
+<meta name="theme-color" content="#10302a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/style.css">
+<style>
+.hub{max-width:640px;margin:0 auto;padding:22px 16px 32px}
+.hub h1{font-size:40px;line-height:1.05;margin:8px 0 6px}
+.hub .lead{color:var(--mute);margin:0 0 22px}
+.list{display:grid;gap:14px}
+.game-card{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center;padding:14px;border-radius:20px;background:var(--case);text-decoration:none;box-shadow:inset 0 2px 0 rgba(255,255,255,.05),0 10px 26px rgba(0,0,0,.35)}
+.game-card:active{transform:scale(.985)}
+.game-card:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
+.mini{aspect-ratio:1;display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:8px;border-radius:14px;background:#08201c}
+.mini i{border-radius:5px;background:var(--tile-hi)}
+.mini i.on{background:var(--lit);box-shadow:0 0 8px var(--glow)}
+.mini.seq i{position:relative;display:grid;place-items:center;font:800 13px Rubik,sans-serif;color:#10302a}
+.mini.num{display:grid;grid-template-columns:1fr;place-items:center}
+.mini.num span{font:800 24px Rubik,sans-serif;letter-spacing:.04em;color:var(--lit);text-shadow:0 0 10px rgba(255,233,168,.4)}
+.mini.tri{display:block;padding:6px;background:#f6f0dc}
+.mini.tri svg{width:100%;height:100%;display:block}
+.game-card h2{margin:0 0 2px;font-size:20px;font-weight:800}
+.game-card p{margin:0 0 6px;color:var(--mute);font-size:15px;line-height:1.4}
+.best{font-size:13px;color:var(--lit);font-weight:600}
+.soon{opacity:.55;pointer-events:none}
+.foot{margin-top:26px;color:var(--mute);font-size:13px;text-align:center}
+@keyframes blink{0%,100%{background:var(--tile-hi);box-shadow:none}40%,60%{background:var(--lit);box-shadow:0 0 8px var(--glow)}}
+.mini.seq i.s{animation:blink 2.4s infinite}
+.mini.seq i.s2{animation-delay:.6s}.mini.seq i.s3{animation-delay:1.2s}
+@media (prefers-reduced-motion:reduce){.mini.seq i.s{animation:none}}
+</style>
+</head>
+<body>
+<main class="hub">
+  <h1>Memory Games</h1>
+  <p class="lead">Short brain workouts. Works offline once installed.</p>
+  <div class="list" id="list"></div>
+  <p class="foot">Add to Home Screen from Safari's Share menu to install.</p>
+</main>
+<script src="shared/common.js"></script>
+<script>
+{
+const {store}=Hub;
+const games=[
+  {href:'games/visual-memory/index.html',name:'Visual Memory',desc:'Squares flash on a grid. Tap the ones that lit up.',best:'vm-best',mini:'<div class="mini"><i></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i><i></i><i></i></div>'},
+  {href:'games/sequence-memory/index.html',name:'Sequence Memory',desc:'Squares light up in order. Tap them back the same way.',best:'sm-best',mini:'<div class="mini seq"><i class="s"></i><i></i><i></i><i></i><i></i><i class="s s3"></i><i></i><i class="s s2"></i><i></i></div>'},
+  {href:'games/number-memory/index.html',name:'Number Memory',desc:'A number flashes up. Type it back, one more digit each round.',best:'nm-best',unit:'digits',mini:'<div class="mini num"><span>4709</span></div>'},
+  {href:'games/mental-math/index.html',name:'Mental Math',desc:'Solve the sum before time runs out. Four answers to pick from.',best:'mm-best',unit:'points',mini:'<div class="mini num"><span>7×8</span></div>'},
+  {href:'games/n-back/index.html',name:'N-Back',desc:'Tap Match when a square repeats from N steps back. Trains working memory.',best:'nb-best',fmt:b=>`Best: ${b}-back`,mini:'<div class="mini num"><span>2↺</span></div>'},
+  {href:'games/triples/index.html',name:'Triples',desc:'Spot 3 cards where every feature is all the same or all different.',best:'tr-best',unit:'triples',mini:'<div class="mini tri"><svg viewBox="0 0 60 60"><circle cx="15" cy="30" r="9" fill="#e0533b"/><path d="M30 20L40 39H20Z" fill="none" stroke="#1f8a5b" stroke-width="3" stroke-linejoin="round"/><rect x="38" y="22" width="16" height="16" rx="2" fill="#2f5fc4"/></svg></div>'}
+];
+document.getElementById('list').innerHTML=games.map(g=>{
+  const b=+store.get(g.best,0)||0;
+  return `<a class="game-card" href="${g.href}">${g.mini}<div><h2>${g.name}</h2><p>${g.desc}</p><span class="best">${b?g.fmt?g.fmt(b):(g.unit?`Best: ${b} ${g.unit}`:`Best: level ${b}`):'Not played yet'}</span></div></a>`;
+}).join('');
+registerSW('sw.js');
+}
+</script>
+</body>
+</html>

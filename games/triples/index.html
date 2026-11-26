@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Triples</title>
+<meta name="theme-color" content="#10302a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../icons/icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+.board-wrap{flex:1;width:100%;overflow-y:auto;display:flex;justify-content:center;position:relative;padding:2px}
+.board{width:100%;max-width:460px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-content:start}
+.cd{aspect-ratio:3/2;border:0;padding:0;border-radius:12px;background:#f6f0dc;box-shadow:0 3px 0 #b9ad86,0 6px 14px rgba(0,0,0,.25);cursor:pointer;transition:transform .12s,box-shadow .12s}
+.cd svg{width:100%;height:100%;display:block}
+.cd.sel{transform:translateY(-3px);box-shadow:0 0 0 4px var(--glow),0 8px 18px rgba(0,0,0,.35)}
+.cd.hint{box-shadow:0 0 0 4px #8fe3b0,0 6px 14px rgba(0,0,0,.25)}
+.cd.ok{box-shadow:0 0 0 4px #8fe3b0,0 0 20px #8fe3b0}
+.cd.no{box-shadow:0 0 0 4px var(--bad)}
+.cd.new{animation:deal .3s ease-out}
+@keyframes deal{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.cd:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
+.board.shake{animation:shake .35s}
+.tag{font-size:13px;color:var(--mute)}
+.card .how{font-size:15px;text-align:left;margin:0 0 10px}
+.card .ex{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 6px}
+.card .ex div{aspect-ratio:3/2;background:#f6f0dc;border-radius:8px}
+.card .ex svg{width:100%;height:100%}
+.card small{display:block;color:var(--mute);margin:0 0 16px}
+.time.low{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.cd.new{animation:none}.cd{transition:none}}
+</style>
+</head>
+<body class="game">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="st0" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="2.2" height="5" fill="#e0533b"/></pattern>
+    <pattern id="st1" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="2.2" height="5" fill="#1f8a5b"/></pattern>
+    <pattern id="st2" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="2.2" height="5" fill="#2f5fc4"/></pattern>
+  </defs>
+</svg>
+<div class="app">
+  <div class="title-row">
+    <a class="back" href="../../index.html">‹ Games</a>
+    <div class="stats">
+      <div class="stat"><b id="score">0</b><span>Found</span></div>
+      <div class="stat"><b id="best">0</b><span>Best</span></div>
+      <div class="stat"><b id="time" class="time">3:00</b><span>Time</span></div>
+    </div>
+  </div>
+  <header><h1>Triples</h1><span class="tag" id="tag">Deck: 81</span></header>
+  <div class="board-wrap">
+    <div class="board" id="board"></div>
+    <div class="overlay" id="overlay"><div class="card" id="card"></div></div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <div class="row">
+    <button class="btn ghost" id="hint">Hint</button>
+    <button class="btn ghost" id="sound">Sound on</button>
+    <button class="btn ghost" id="restart">Restart</button>
+  </div>
+</div>
+<script src="../../shared/common.js"></script>
+<script>
+{
+const {store,sound}=Hub;
+const $=id=>document.getElementById(id);
+const boardEl=$('board'),overlay=$('overlay'),cardEl=$('card'),msg=$('msg');
+const ROUND_S=180,HINT_COST=10;
+const COLORS=['#e0533b','#1f8a5b','#2f5fc4'],COLOR_NAMES=['colours','colours','colours'];
+const FEAT=['colour','shape','fill','count'];
+// A card is [colour, shape, fill, count] with each value 0..2.
+let deck=[],board=[],sel=[],score=0,mistakes=0,left=ROUND_S,phase='idle',tick=null,busy=false;
+let best=+store.get('tr-best',0)||0;
+
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function fullDeck(){const d=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++)for(let c=0;c<3;c++)for(let n=0;n<3;n++)d.push([a,b,c,n]);return shuffle(d)}
+// Valid when every feature is all-same or all-different, i.e. sums to a multiple of 3.
+const isTriple=(x,y,z)=>[0,1,2,3].every(f=>(x[f]+y[f]+z[f])%3===0);
+function findTriple(cards){
+  for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++)for(let k=j+1;k<cards.length;k++)
+    if(cards[i]&&cards[j]&&cards[k]&&isTriple(cards[i],cards[j],cards[k]))return[i,j,k];
+  return null;
+}
+function why(x,y,z){
+  // Name the first feature that breaks the rule: two the same, one different.
+  for(let f=0;f<4;f++){const s=new Set([x[f],y[f],z[f]]);if(s.size===2)return`${FEAT[f]}: two match, one doesn't`}
+  return'';
+}
+function shapeSVG(shape,x,y,fill,stroke){
+  const s=13;
+  if(shape===0)return`<circle cx="${x}" cy="${y}" r="${s}" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+  if(shape===1)return`<path d="M${x} ${y-s-1}L${x+s+2} ${y+s-1}H${x-s-2}Z" fill="${fill}" stroke="${stroke}" stroke-width="3" stroke-linejoin="round"/>`;
+  return`<rect x="${x-s+1}" y="${y-s+1}" width="${2*s-2}" height="${2*s-2}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="3"/>`;
+}
+function cardSVG([c,sh,fi,n]){
+  const col=COLORS[c],fill=fi===0?col:fi===1?`url(#st${c})`:'none';
+  const count=n+1,gap=36,start=60-(count-1)*gap/2;
+  let out='';for(let k=0;k<count;k++)out+=shapeSVG(sh,start+k*gap,40,fill,col);
+  return`<svg viewBox="0 0 120 80" aria-hidden="true">${out}</svg>`;
+}
+const label=([c,sh,fi,n])=>`${n+1} ${['red','green','blue'][c]} ${['solid','striped','outline'][fi]} ${['circle','triangle','square'][sh]}${n?'s':''}`;
+
+function renderBoard(fresh=[]){
+  boardEl.innerHTML=board.map((cd,i)=>`<button class="cd${sel.includes(i)?' sel':''}${fresh.includes(i)?' new':''}" data-i="${i}" aria-label="${label(cd)}" aria-pressed="${sel.includes(i)}">${cardSVG(cd)}</button>`).join('');
+}
+function renderStats(){
+  $('score').textContent=score;$('best').textContent=best;
+  const m=Math.floor(left/60),s=String(left%60).padStart(2,'0');
+  $('time').textContent=`${m}:${s}`;$('time').classList.toggle('low',left<=20&&phase==='run');
+  $('tag').textContent=`Deck: ${deck.length}`;
+  $('sound').textContent=sound.on?'Sound on':'Sound off';
+}
+// Recycle every card not on the board so the timed round never stalls.
+function next(){
+  if(!deck.length){
+    const onBoard=new Set(board.filter(Boolean).map(c=>c.join('')));
+    deck=shuffle(fullDeck().filter(c=>!onBoard.has(c.join(''))));
+    msg.textContent='Fresh deck shuffled in';
+  }
+  return deck.pop();
+}
+// Fill empty slots in place, keep at least 12 cards, and always at least one triple on the board.
+function topUp(){
+  const fresh=[];
+  for(let i=0;i<board.length;i++)if(!board[i]){board[i]=next();fresh.push(i)}
+  while(board.length<12){board.push(next());fresh.push(board.length-1)}
+  while(!findTriple(board))for(let k=0;k<3;k++){board.push(next());fresh.push(board.length-1)}
+  return fresh;
+}
+function start(){
+  clearInterval(tick);
+  deck=fullDeck();board=[];sel=[];score=0;mistakes=0;left=ROUND_S;phase='run';busy=false;
+  overlay.classList.add('hidden');msg.textContent='Find three cards that make a triple';
+  renderBoard(topUp());renderStats();sound.tone(523,.06);
+  tick=setInterval(()=>{left--;renderStats();if(left<=0)finish()},1000);
+}
+function tap(i){
+  if(phase!=='run'||busy)return;
+  for(const b of boardEl.children)b.classList.remove('hint');
+  const k=sel.indexOf(i);
+  if(k>=0)sel.splice(k,1);else sel.push(i);
+  sound.tone(sel.length===3?620:480,.05,'triangle',.05);
+  renderBoard();
+  if(sel.length===3)check();
+}
+function check(){
+  busy=true;
+  const [a,b,c]=sel.map(i=>board[i]),els=sel.map(i=>boardEl.children[i]);
+  if(isTriple(a,b,c)){
+    score++;if(score>best){best=score;store.set('tr-best',best)}
+    els.forEach(e=>e.classList.add('ok'));sound.tone(784,.1);setTimeout(()=>sound.tone(1046,.16),100);
+    msg.textContent=score%5===0?`${score} found. Keep going!`:'Triple!';
+    renderStats();
+    setTimeout(()=>{
+      if(board.length>12){board=board.filter((_,i)=>!sel.includes(i));sel=[];renderBoard(topUp())}
+      else{
+        // Replace in place so the other cards don't jump around.
+        for(const i of sel)board[i]=null;sel=[];renderBoard(topUp());
+      }
+      renderStats();busy=false;
+    },450);
+  }else{
+    mistakes++;els.forEach(e=>e.classList.add('no'));sound.tone(140,.2,'square',.05);
+    boardEl.classList.remove('shake');void boardEl.offsetWidth;boardEl.classList.add('shake');
+    msg.textContent=`Not a triple. ${why(a,b,c)}`;
+    setTimeout(()=>{sel=[];renderBoard();busy=false},700);
+  }
+}
+function hint(){
+  if(phase!=='run'||busy)return;
+  const t=findTriple(board);if(!t)return;
+  sel=[];renderBoard();
+  // Shows one card of a triple and costs time.
+  boardEl.children[t[0]].classList.add('hint');
+  left=Math.max(1,left-HINT_COST);renderStats();
+  msg.textContent=`This card is in a triple (−${HINT_COST}s)`;
+}
+function finish(){
+  clearInterval(tick);phase='done';left=0;renderStats();
+  cardEl.innerHTML=`<h2>Time's up</h2><div class="big">${score}</div><p>triple${score===1?'':'s'} found · ${mistakes} wrong pick${mistakes===1?'':'s'} · best ${best}</p><button class="btn" id="again">Play again</button>`;
+  overlay.classList.remove('hidden');$('again').addEventListener('click',start);$('again').focus();
+}
+function intro(){
+  const ex=[[0,0,0,0],[0,1,1,1],[0,2,2,2]];
+  cardEl.innerHTML=`<h2>Triples</h2>
+    <p class="how">Each card has a <b>colour</b>, <b>shape</b>, <b>fill</b> and <b>count</b>. Pick 3 cards where each feature is either <b>all the same</b> or <b>all different</b>.</p>
+    <div class="ex">${ex.map(c=>`<div>${cardSVG(c)}</div>`).join('')}</div>
+    <small>Same colour, different shapes, fills and counts: a triple.</small>
+    <p>Find as many as you can in 3 minutes.</p>
+    <button class="btn" id="go">Start</button>`;
+  overlay.classList.remove('hidden');$('go').addEventListener('click',start);
+}
+boardEl.addEventListener('pointerdown',e=>{const b=e.target.closest('.cd');if(!b)return;e.preventDefault();tap(+b.dataset.i)});
+$('hint').addEventListener('click',hint);
+$('restart').addEventListener('click',start);
+$('sound').addEventListener('click',()=>{sound.on=!sound.on;renderStats();sound.tone(523,.06)});
+// Pause the clock while the app is in the background.
+document.addEventListener('visibilitychange',()=>{
+  if(phase!=='run')return;
+  if(document.hidden)clearInterval(tick);
+  else tick=setInterval(()=>{left--;renderStats();if(left<=0)finish()},1000);
+});
+deck=fullDeck();board=deck.splice(-12);renderBoard();renderStats();intro();
+registerSW('../../sw.js');
+}
+</script>
+</body>
+</html>

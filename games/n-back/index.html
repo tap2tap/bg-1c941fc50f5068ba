@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>N-Back</title>
+<meta name="theme-color" content="#10302a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../icons/icon-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../shared/style.css">
+<style>
+.case{width:min(100%,calc(100vh - 330px),460px)}
+.t{cursor:default}
+.t:active{transform:none}
+.match{width:100%;max-width:460px;min-height:76px;border:0;border-radius:18px;font:800 24px Rubik,system-ui,sans-serif;color:#10302a;background:var(--lit);box-shadow:0 5px 0 #b9ad86;cursor:pointer;transition:background .12s}
+.match:active{transform:translateY(3px);box-shadow:0 2px 0 #b9ad86}
+.match:disabled{opacity:.35;cursor:default;transform:none;box-shadow:0 5px 0 #b9ad86}
+.match.hit{background:#8fe3b0;box-shadow:0 5px 0 #5fae80}
+.match.fa{background:var(--bad);box-shadow:0 5px 0 #b8473a}
+.match.miss{box-shadow:0 5px 0 #b9ad86,0 0 0 4px var(--bad)}
+.match:focus-visible{outline:3px solid var(--glow);outline-offset:3px}
+.tag{font-size:13px;color:var(--mute)}
+.stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:4px 0 18px}
+.stepper b{font-size:40px;font-weight:800;color:var(--lit);min-width:3.2ch}
+.stepper button{width:48px;height:48px;border-radius:14px;border:0;font:800 24px Rubik,sans-serif;color:var(--ink);background:var(--tile);cursor:pointer}
+.stepper button:disabled{opacity:.3}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.results div{background:#08201c;border-radius:12px;padding:8px 4px}
+.results b{display:block;font-size:24px;font-weight:800}
+.results span{font-size:13px;color:var(--mute)}
+.card .how{font-size:15px;text-align:left;margin:0 0 14px}
+</style>
+</head>
+<body class="game">
+<div class="app">
+  <div class="title-row">
+    <a class="back" href="../../index.html">‹ Games</a>
+    <div class="stats">
+      <div class="stat"><b id="nval">2</b><span>N</span></div>
+      <div class="stat"><b id="best">0</b><span>Best</span></div>
+      <div class="stat"><b id="trial">0/0</b><span>Trial</span></div>
+    </div>
+  </div>
+  <header><h1>N-Back</h1><span class="tag" id="tag">Tap Match when it repeats</span></header>
+  <div class="stage">
+    <div class="case" id="case"><div class="grid locked" id="grid"></div></div>
+    <div class="overlay" id="overlay"><div class="card" id="card"></div></div>
+  </div>
+  <div class="msg" id="msg" aria-live="polite"></div>
+  <button class="match" id="match" disabled>Match</button>
+  <div class="row">
+    <button class="btn ghost" id="sound">Sound on</button>
+    <button class="btn ghost" id="stop">Stop</button>
+  </div>
+</div>
+<script src="../../shared/common.js"></script>
+<script>
+{
+const {store,sound}=Hub;
+const $=id=>document.getElementById(id);
+const grid=$('grid'),overlay=$('overlay'),card=$('card'),msg=$('msg'),matchBtn=$('match');
+const SIZE=3,BASE_TRIALS=20,MATCHES=6,LIT_MS=500,TRIAL_MS=2500,UP=80,DOWN=50,MAX_N=9;
+let n=+store.get('nb-n',2)||2,best=+store.get('nb-best',0)||0;
+let seq=[],i=-1,responded=false,hits=0,misses=0,fas=0,phase='idle',timers=[];
+
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+const clearTimers=()=>{timers.forEach(clearTimeout);timers=[]};
+const tiles=()=>grid.children;
+const isMatch=k=>k>=n&&seq[k]===seq[k-n];
+
+function renderStats(){
+  $('nval').textContent=n;$('best').textContent=best;
+  $('trial').textContent=seq.length?`${Math.max(0,i+1)}/${seq.length}`:'–';
+  $('sound').textContent=sound.on?'Sound on':'Sound off';
+}
+function buildGrid(){
+  grid.style.gridTemplateColumns=`repeat(${SIZE},minmax(0,1fr))`;
+  grid.style.gridTemplateRows=`repeat(${SIZE},minmax(0,1fr))`;
+  grid.innerHTML=Array.from({length:SIZE*SIZE},(_,k)=>`<div class="t" aria-hidden="true"></div>`).join('');
+}
+// Exactly MATCHES real matches, placed randomly; every other trial is guaranteed not to match.
+function makeSequence(){
+  const total=BASE_TRIALS+n,cells=SIZE*SIZE,s=[];
+  const slots=[];for(let k=n;k<total;k++)slots.push(k);
+  for(let k=slots.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[slots[k],slots[j]]=[slots[j],slots[k]]}
+  const matchAt=new Set(slots.slice(0,MATCHES));
+  for(let k=0;k<total;k++){
+    if(matchAt.has(k)){s.push(s[k-n]);continue}
+    let p;do{p=Math.floor(Math.random()*cells)}while(k>=n&&p===s[k-n]);
+    s.push(p);
+  }
+  return s;
+}
+function showStart(note=''){
+  phase='idle';matchBtn.disabled=true;
+  card.innerHTML=`<h2>N-Back</h2>${note?`<p>${note}</p>`:''}
+    <p class="how">A square lights up every 2.5 seconds. Tap <b>Match</b> when it's in the same spot as <b>N</b> steps ago. With N = 2: spots A, B, <b>A</b> → match.</p>
+    <div class="stepper"><button id="minus" aria-label="Lower N">−</button><b id="nshow">${n}-back</b><button id="plus" aria-label="Raise N">+</button></div>
+    <button class="btn" id="go">Start</button>`;
+  overlay.classList.remove('hidden');
+  const sync=()=>{$('nshow').textContent=`${n}-back`;$('minus').disabled=n<=1;$('plus').disabled=n>=MAX_N;renderStats()};
+  $('minus').addEventListener('click',()=>{n=Math.max(1,n-1);store.set('nb-n',n);sync()});
+  $('plus').addEventListener('click',()=>{n=Math.min(MAX_N,n+1);store.set('nb-n',n);sync()});
+  $('go').addEventListener('click',start);
+  sync();
+}
+function start(){
+  clearTimers();
+  seq=makeSequence();i=-1;hits=misses=fas=0;phase='run';
+  overlay.classList.add('hidden');sound.tone(523,.06);
+  msg.textContent=`Get ready: ${n}-back`;
+  renderStats();
+  later(nextTrial,900);
+}
+function nextTrial(){
+  // Score the trial that just ended.
+  if(i>=0&&isMatch(i)&&!responded){
+    misses++;matchBtn.classList.add('miss');
+    setTimeout(()=>matchBtn.classList.remove('miss'),400);
+  }
+  i++;
+  if(i>=seq.length){finish();return}
+  responded=false;
+  matchBtn.disabled=i<n;matchBtn.classList.remove('hit','fa');
+  msg.textContent=i<n?`Remember… (${n-i} before you can match)`:'';
+  renderStats();
+  const t=tiles()[seq[i]];
+  t.classList.add('on');sound.tone(330+seq[i]*30,.12,'triangle',.05);
+  later(()=>t.classList.remove('on'),LIT_MS);
+  later(nextTrial,TRIAL_MS);
+}
+function press(){
+  if(phase!=='run'||i<n||responded)return;
+  responded=true;
+  if(isMatch(i)){hits++;matchBtn.classList.add('hit');sound.tone(784,.1)}
+  else{fas++;matchBtn.classList.add('fa');sound.tone(140,.18,'square',.05)}
+}
+function finish(){
+  phase='done';matchBtn.disabled=true;msg.textContent='';
+  const total=hits+misses+fas,pct=total?Math.round(hits*100/total):0;
+  const played=n;
+  let verdict;
+  if(pct>=UP&&n<MAX_N){n++;verdict=`Great! Moving up to ${n}-back.`;sound.tone(784,.12);later(()=>sound.tone(1046,.2),120)}
+  else if(pct<DOWN&&n>1){n--;verdict=`Dropping to ${n}-back. Build it back up.`}
+  else verdict=`Staying at ${n}-back. 80% moves you up.`;
+  if(pct>=UP&&played>best){best=played;store.set('nb-best',best)}
+  store.set('nb-n',n);renderStats();
+  card.innerHTML=`<h2>${played}-back done</h2><div class="big">${pct}%</div>
+    <div class="results"><div><b>${hits}</b><span>Hits</span></div><div><b>${misses}</b><span>Missed</span></div><div><b>${fas}</b><span>Wrong taps</span></div></div>
+    <p>${verdict}</p><button class="btn" id="again">Next round</button>`;
+  overlay.classList.remove('hidden');
+  $('again').addEventListener('click',start);$('again').focus();
+}
+function stop(note){clearTimers();for(const t of tiles())t.classList.remove('on');msg.textContent='';seq=[];renderStats();showStart(note)}
+
+matchBtn.addEventListener('pointerdown',e=>{e.preventDefault();press()});
+document.addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='a'||e.key==='l'){if(phase==='run'){press();e.preventDefault()}}});
+$('stop').addEventListener('click',()=>stop());
+$('sound').addEventListener('click',()=>{sound.on=!sound.on;renderStats();sound.tone(523,.06)});
+// A round only makes sense uninterrupted: if the app goes to the background, stop it.
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='run')stop('Round stopped because the app went to the background.')});
+buildGrid();renderStats();showStart();
+registerSW('../../sw.js');
+}
+</script>
+</body>
+</html>
