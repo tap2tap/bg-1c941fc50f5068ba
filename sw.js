@@ -1,7 +1,7 @@
 // Cache-first service worker for the whole hub.
 // IMPORTANT: bump VERSION every time you change or add files,
 // otherwise the installed app keeps serving the old copies.
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = 'memory-games-' + VERSION;
 
 // Add every new game's files here.
@@ -20,7 +20,9 @@ const ASSETS = [
   './games/number-memory/index.html',
   './games/mental-math/index.html',
   './games/n-back/index.html',
-  './games/triples/index.html'
+  './games/triples/index.html',
+  './games/brain-melt/index.html',
+  './games/fireflies/index.html'
 ];
 
 self.addEventListener('install', e => {

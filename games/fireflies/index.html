@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#04110f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="../../manifest.webmanifest">
+<link rel="icon" href="../../icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../icons/icon-180.png">
+<title>Fireflies</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+.back{display:inline-grid;place-items:center;min-width:44px;min-height:44px;margin-left:-10px;border-radius:12px;color:inherit;text-decoration:none;font-size:30px;font-weight:600;line-height:1;opacity:.8;pointer-events:auto}
+.back:active{background:rgba(255,255,255,.08)}
+/* VOICE occasion: a warm night game, calm until it isn't
+   IDEA multiple-object tracking: a meadow at night, a few fireflies glow pink, then they all look the same and swarm
+   PICTURE the whole screen is the meadow: sky, moon, treeline, grass, and the swarm itself with glowing trails
+   COLOUR deep forest night, lime firefly light, hot pink for the ones you follow, white for found, coral for wrong
+   TYPE Fredoka for everything, big and round for thumbs
+   LAYOUT phone first: slim HUD on top, open sky to play in, cards sit at the bottom in thumb reach */
+:root{color-scheme:dark;--ink:#f3ffe6;--mute:rgba(235,255,220,.7);--lime:#c8f560;--pink:#ff6fb5;--bad:#ff5a4e}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:#04110f;color:var(--ink);font:500 16px/1.4 Fredoka,system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#sab{position:fixed;bottom:0;left:0;width:1px;height:env(safe-area-inset-bottom,0px);visibility:hidden}
+.hud{position:fixed;top:0;left:0;right:0;z-index:2;pointer-events:none;padding:max(10px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));text-align:center}
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.lv{justify-self:start;font-size:15px;color:var(--mute)}
+.lv b,.sc b{font-size:26px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}
+.sc{justify-self:end}
+.lives{display:flex;gap:7px}
+.lives i{width:12px;height:12px;border-radius:50%;background:var(--lime);box-shadow:0 0 10px var(--lime)}
+.lives i.off{background:rgba(255,255,255,.16);box-shadow:none}
+.msg{margin:6px 0 0;font-size:clamp(19px,5.4vw,24px);font-weight:600;line-height:1.2;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+.msg b{color:var(--pink)}
+.chips{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:24px}
+.chips span{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:rgba(255,111,181,.16);color:#ffc2df;border:1px solid rgba(255,111,181,.4);transition:background .2s}
+.chips span.on{background:var(--pink);color:#2a0618}
+.over{position:fixed;inset:0;z-index:5;display:grid;place-items:end center;padding:16px max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(transparent 30%,rgba(2,10,8,.7))}
+@media (min-width:700px) and (min-height:600px){.over{place-items:center}}
+.card{width:100%;max-width:400px;background:rgba(6,22,18,.9);border:1px solid rgba(200,245,96,.2);border-radius:26px;padding:22px 20px 20px;box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.card h2{margin:0 0 6px;font-size:clamp(40px,12vw,54px);font-weight:700;line-height:1;letter-spacing:-.01em;color:var(--lime);text-shadow:0 0 24px rgba(200,245,96,.45)}
+.card p{margin:0 0 12px;color:#d9ecd0;font-size:17px}
+.card p b{color:var(--pink)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 16px}
+.steps div{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 6px;text-align:center;font-size:14px;line-height:1.2}
+.steps i{display:block;width:16px;height:16px;border-radius:50%;margin:2px auto 8px}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 16px}
+.res div{background:rgba(255,255,255,.06);border-radius:14px;padding:10px 4px;text-align:center}
+.res b{display:block;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.res span{font-size:13px;color:var(--mute)}
+.go{width:100%;min-height:58px;border:0;border-radius:18px;background:var(--lime);color:#0b2a10;font:700 21px Fredoka,sans-serif;cursor:pointer;box-shadow:0 5px 0 #7fa82e}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #7fa82e}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.best{margin:12px 0 0!important;text-align:center;font-size:14px!important;color:var(--mute)!important}
+</style>
+</head>
+<body>
+
+<canvas id="cv"></canvas>
+<div id="sab"></div>
+<div class="hud" id="hud">
+  <div class="top"><div class="lv"><a class="back" href="../../index.html" aria-label="Back to games">‹</a>Level<b id="lv">1</b></div><div class="lives" id="lives"><i></i><i></i><i></i></div><div class="sc"><b id="sc">0</b></div></div>
+  <p class="msg" id="msg">Follow the <b>pink</b> ones</p>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="over" id="over">
+  <div class="card" id="card">
+    <h2>Fireflies</h2>
+    <p>A few fireflies glow <b>pink</b>. Then they all turn the same colour and swarm. Keep your eyes on yours.</p>
+    <div class="steps">
+      <div><i style="background:#ff6fb5;box-shadow:0 0 12px #ff6fb5"></i>Spot the pink</div>
+      <div><i style="background:#c8f560;box-shadow:0 0 12px #c8f560"></i>Follow them</div>
+      <div><i style="background:#fff;box-shadow:0 0 12px #fff"></i>Tap them</div>
+    </div>
+    <p style="font-size:15px;color:var(--mute)">No rush when they stop. Later the meadow gets wind, blackouts, fake glows and sudden bursts.</p>
+    <button class="go" id="start">Start</button>
+    <p class="best" id="bestline"></p>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const cv=$('#cv'),g=cv.getContext('2d'),hudEl=$('#hud'),lvEl=$('#lv'),scEl=$('#sc'),livesEl=$('#lives'),msg=$('#msg'),chips=$('#chips'),over=$('#over'),card=$('#card'),sab=$('#sab');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let actx=null;
+function tone(f,d=.1,t='sine',v=.06){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();const o=actx.createOscillator(),gn=actx.createGain(),n=actx.currentTime;o.type=t;o.frequency.value=f;gn.gain.setValueAtTime(v,n);gn.gain.exponentialRampToValueAtTime(.0001,n+d);o.connect(gn).connect(actx.destination);o.start(n);o.stop(n+d+.02)}catch(e){}}
+const R=Math.random,RI=n=>Math.floor(R()*n),shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=RI(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+const COL={fly:'200,245,96',tgt:'255,111,181',hit:'255,255,255',bad:'255,90,78'};
+const MODS={wind:{n:'Wind',min:3},blackout:{n:'Blackout',min:4},decoy:{n:'Decoys',min:6},burst:{n:'Bursts',min:8}};
+let W=0,H=0,dpr=1,A=null,bg=null,FR=12,flies=[],S=null,last=0,best=+store.get('ff-best',0)||0,game=0;
+
+function size(){
+  dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  FR=Math.max(10,Math.min(16,Math.min(W,H)*.032));
+  const grass=Math.max(64,H*.1)+(sab.offsetHeight||0);
+  A={x0:FR*2,x1:W-FR*2,y0:hudEl.getBoundingClientRect().bottom+FR*1.5,y1:H-grass};
+  bg=makeBg();
+  for(const f of flies){f.x=Math.min(A.x1,Math.max(A.x0,f.x));f.y=Math.min(A.y1,Math.max(A.y0,f.y))}
+}
+function makeBg(){
+  const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;
+  const b=c.getContext('2d');b.scale(dpr,dpr);
+  const gr=b.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#03100e');gr.addColorStop(.65,'#0a291f');gr.addColorStop(1,'#11382a');
+  b.fillStyle=gr;b.fillRect(0,0,W,H);
+  b.fillStyle='rgba(255,255,255,.5)';
+  for(let i=0;i<W*H/7000;i++){b.beginPath();b.arc(R()*W,R()*H*.55,R()*1.1+.3,0,7);b.fill()}
+  const mx=W*.78,my=Math.max(A.y0+30,H*.2);
+  b.fillStyle='rgba(235,255,210,.06)';b.beginPath();b.arc(mx,my,70,0,7);b.fill();
+  b.fillStyle='rgba(235,255,210,.1)';b.beginPath();b.arc(mx,my,38,0,7);b.fill();
+  b.fillStyle='#eaf6d2';b.beginPath();b.arc(mx,my,20,0,7);b.fill();
+  b.fillStyle='#072019';
+  for(let x=-20;x<W+40;x+=22+R()*14){b.beginPath();b.arc(x,A.y1-4-R()*34,24+R()*20,0,7);b.fill()}
+  b.fillRect(0,A.y1,W,H-A.y1);
+  b.fillStyle='#041511';
+  for(let x=-30;x<W+40;x+=40+R()*30){b.beginPath();b.ellipse(x,A.y1+28,40+R()*30,20+R()*16,0,0,7);b.fill()}
+  b.fillRect(0,A.y1+28,W,H);
+  b.strokeStyle='#020b08';b.lineCap='round';
+  for(let i=0;i<W/3;i++){
+    const x=R()*W,h=18+R()*Math.min(90,H*.09);
+    b.lineWidth=2+R()*2.5;b.beginPath();b.moveTo(x,H+4);b.quadraticCurveTo(x+(R()-.5)*10,H-h*.6,x+(R()-.5)*34,H-h);b.stroke();
+  }
+  return c;
+}
+function spawn(n,k){
+  flies=[];
+  for(let i=0,tries=0;i<n&&tries<600;tries++){
+    const x=A.x0+R()*(A.x1-A.x0),y=A.y0+R()*(A.y1-A.y0);
+    if(flies.some(f=>Math.hypot(f.x-x,f.y-y)<FR*4))continue;
+    const a=R()*6.283;flies.push({x,y,vx:Math.cos(a),vy:Math.sin(a),tgt:false,state:'',trail:[],ph:R()*6.283,decoy:-1});i++;
+  }
+  shuf(flies).slice(0,k).forEach(f=>f.tgt=true);
+}
+function speedNow(){
+  if(!S)return 22;
+  if(S.phase==='mark')return S.speed*.22;
+  if(S.phase==='track')return S.speed*(S.pt<S.burstUntil?1.9:1);
+  return 0;
+}
+function move(dt){
+  const sp=speedNow();
+  if(sp<=0){for(const f of flies)f.trail.length=0;return}
+  for(const f of flies){
+    const t=(R()-.5)*2.4*dt,c=Math.cos(t),s=Math.sin(t);
+    let vx=f.vx*c-f.vy*s,vy=f.vx*s+f.vy*c;
+    for(const o of flies){if(o===f)continue;const dx=f.x-o.x,dy=f.y-o.y,d=Math.hypot(dx,dy);if(d>0&&d<FR*4){vx+=dx/d*.35;vy+=dy/d*.35}}
+    const m=Math.hypot(vx,vy)||1;f.vx=vx/m;f.vy=vy/m;
+    f.x+=f.vx*sp*dt;f.y+=f.vy*sp*dt;
+    if(f.x<A.x0){f.x=A.x0;f.vx=Math.abs(f.vx)}if(f.x>A.x1){f.x=A.x1;f.vx=-Math.abs(f.vx)}
+    if(f.y<A.y0){f.y=A.y0;f.vy=Math.abs(f.vy)}if(f.y>A.y1){f.y=A.y1;f.vy=-Math.abs(f.vy)}
+    f.trail.push(f.x,f.y);if(f.trail.length>16)f.trail.splice(0,2);
+  }
+}
+function colourOf(f){
+  if(f.state==='hit')return COL.hit;
+  if(f.state==='bad')return COL.bad;
+  if(f.state==='reveal')return COL.tgt;
+  if(S&&S.phase==='mark'&&f.tgt)return COL.tgt;
+  if(!S&&f.tgt)return COL.tgt;
+  if(S&&S.pt<f.decoy)return COL.tgt;
+  return COL.fly;
+}
+function draw(t){
+  g.setTransform(1,0,0,1,0,0);g.drawImage(bg,0,0);g.setTransform(dpr,0,0,dpr,0,0);
+  const still=S&&(S.phase==='pick'||S.phase==='result');
+  for(const f of flies){
+    const col=colourOf(f),fl=.82+.18*Math.sin(t*7+f.ph),y=f.y+(still?Math.sin(t*2+f.ph)*2:0);
+    for(let i=0;i<f.trail.length;i+=2){const a=(i+2)/f.trail.length*.28;g.fillStyle=`rgba(${col},${a})`;g.beginPath();g.arc(f.trail[i],f.trail[i+1],FR*.28,0,7);g.fill()}
+    const gr=g.createRadialGradient(f.x,y,0,f.x,y,FR*2.6);
+    gr.addColorStop(0,`rgba(${col},${.95*fl})`);gr.addColorStop(.28,`rgba(${col},${.45*fl})`);gr.addColorStop(1,`rgba(${col},0)`);
+    g.fillStyle=gr;g.beginPath();g.arc(f.x,y,FR*2.6,0,7);g.fill();
+    g.fillStyle=`rgba(255,255,255,${.9*fl})`;g.beginPath();g.arc(f.x,y,FR*.42,0,7);g.fill();
+    if(col===COL.tgt&&(f.state==='reveal'||(S&&S.phase==='mark')||!S)){
+      g.strokeStyle=`rgba(${COL.tgt},.8)`;g.lineWidth=2.5;g.beginPath();g.arc(f.x,y,FR*1.7+Math.sin(t*5)*2.5,0,7);g.stroke();
+    }
+    if(f.state==='hit'){g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=2.5;g.beginPath();g.arc(f.x,y,FR*1.7,0,7);g.stroke()}
+  }
+  if(S&&S.phase==='track'&&S.pt<S.blackUntil){g.fillStyle='rgba(2,9,7,.95)';g.fillRect(0,0,W,H)}
+}
+
+function hud(){
+  lvEl.textContent=S.lvl;scEl.textContent=S.score;
+  livesEl.innerHTML=[0,1,2].map(i=>`<i class="${i<S.lives?'':'off'}"></i>`).join('');
+}
+function say(html){msg.innerHTML=html}
+function newRound(){
+  const L=S.lvl,k=Math.min(5,2+Math.floor((L-1)/3)),n=Math.min(14,k*2+2+Math.floor(L/2));
+  const sc=Math.max(.85,Math.min(1.4,Math.min(W,H)/400));
+  S.k=k;S.left=k;S.speed=(70+L*11)*sc;S.trackMs=4500+Math.min(3500,L*300);
+  const avail=Object.keys(MODS).filter(id=>L>=MODS[id].min),cnt=L<3?0:L<6?1:L<9?2:3;
+  S.mods=shuf(avail).slice(0,cnt);
+  S.events=[];
+  const at=()=>S.trackMs*(.2+R()*.65);
+  for(const m of S.mods){const reps=m==='wind'||m==='decoy'?2:1;for(let i=0;i<reps;i++)S.events.push({m,at:at(),done:false})}
+  chips.innerHTML=S.mods.map(m=>`<span data-m="${m}">${MODS[m].n}</span>`).join('');
+  spawn(n,k);hud();setPhase('mark');
+}
+function setPhase(p){
+  S.phase=p;S.pt=0;S.blackUntil=-1;S.burstUntil=-1;
+  if(p==='mark'){say(`Follow the <b>${S.k} pink</b> ones`);tone(784,.08,'triangle');setTimeout(()=>tone(988,.1,'triangle'),110)}
+  if(p==='track')say('Keep your eyes on them');
+  if(p==='pick'){say(`Tap the <b>${S.k}</b> you followed`);tone(523,.12)}
+}
+function fire(e){
+  const chip=chips.querySelector(`[data-m="${e.m}"]`);
+  if(chip){chip.classList.add('on');setTimeout(()=>chip.classList.remove('on'),600)}
+  if(e.m==='wind'){const a=R()*6.283;for(const f of flies){const b=a+(R()-.5)*.7;f.vx=Math.cos(b);f.vy=Math.sin(b)}tone(200,.3,'triangle',.03)}
+  if(e.m==='blackout')S.blackUntil=S.pt+420;
+  if(e.m==='decoy'){const f=shuf(flies.filter(f=>!f.tgt))[0];if(f)f.decoy=S.pt+320}
+  if(e.m==='burst')S.burstUntil=S.pt+1100;
+}
+function step(dt){
+  if(!S)return;
+  S.pt+=dt*1000;
+  if(S.phase==='mark'&&S.pt>2400)setPhase('track');
+  else if(S.phase==='track'){
+    for(const e of S.events)if(!e.done&&S.pt>=e.at){e.done=true;fire(e)}
+    if(S.pt>S.trackMs)setPhase('pick');
+  }
+}
+function result(text,ok){
+  S.phase='result';say(text);hud();
+  const id=game;
+  setTimeout(()=>{if(id!==game)return;S.lives<=0?end():newRound()},ok?1300:2000);
+}
+function tap(e){
+  if(!S||S.phase!=='pick')return;
+  const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  let bestF=null,bd=Math.max(44,FR*3.2);
+  for(const f of flies){if(f.state)continue;const d=Math.hypot(f.x-x,f.y-y);if(d<bd){bd=d;bestF=f}}
+  if(!bestF)return;
+  if(bestF.tgt){
+    bestF.state='hit';S.left--;S.score+=10*S.lvl;tone(660+(S.k-S.left)*120,.1,'triangle');
+    if(S.left<=0){S.score+=25*S.lvl;S.lvl++;tone(1320,.18,'triangle');result('All found!',true)}
+    else{say(`<b>${S.left}</b> more`);hud()}
+  }else{
+    bestF.state='bad';
+    for(const f of flies)if(f.tgt&&f.state!=='hit')f.state='reveal';
+    S.lives--;tone(150,.3,'sawtooth',.05);
+    result('Not that one. Yours are ringed in pink.',false);
+  }
+}
+function end(){
+  const isBest=S.score>best;if(isBest){best=S.score;store.set('ff-best',best)}
+  card.innerHTML=`<h2>${isBest?'New best!':'Lights out'}</h2>
+    <p>You tracked fireflies up to level ${S.lvl}.</p>
+    <div class="res"><div><b>${S.score}</b><span>score</span></div><div><b>${S.lvl}</b><span>level</span></div><div><b>${best}</b><span>best</span></div></div>
+    <button class="go" id="start">Play again</button>`;
+  S=null;chips.innerHTML='';say('');
+  spawn(9,0);over.hidden=false;
+}
+function start(){
+  game++;tone(600,.06);
+  S={lvl:1,score:0,lives:3,phase:'',pt:0,k:2,left:2,mods:[],events:[]};
+  over.hidden=true;newRound();
+}
+function frame(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  step(dt);move(dt);draw(now/1000);
+  requestAnimationFrame(frame);
+}
+
+cv.addEventListener('pointerdown',tap);
+over.addEventListener('click',e=>{if(e.target.closest('#start'))start()});
+addEventListener('resize',size);
+document.addEventListener('visibilitychange',()=>{last=0});
+if(best)$('#bestline').textContent=`Your best: ${best}`;
+size();spawn(10,3);
+requestAnimationFrame(frame);
+}
+</script>
+<script src="../../shared/common.js"></script>
+<script>registerSW("../../sw.js")</script>
+</body>
+</html>
